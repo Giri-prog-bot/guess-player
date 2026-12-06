@@ -1,0 +1,86 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Guess the Player – Online</title><style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f4f6fb;--surface:#fff;--text:#14213d;--muted:#5b6785;--a:#1565d8;--b:#f26b1d;--line:#d9dfec;--gold:#c99100;--ok:#1b9e4b;--bad:#d63b3b}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0c1220;--surface:#16203a;--text:#eef2ff;--muted:#9aa7c7;--a:#4d94ff;--b:#ff8a45;--line:#2a3658;--gold:#ffd24a;--ok:#4cd084;--bad:#ff6b6b}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0c1220;--surface:#16203a;--text:#eef2ff;--muted:#9aa7c7;--a:#4d94ff;--b:#ff8a45;--line:#2a3658;--gold:#ffd24a;--ok:#4cd084;--bad:#ff6b6b}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh}
+.wrap{max-width:520px;margin:0 auto;padding:16px}
+h1{font-size:25px;margin:8px 0 2px;text-align:center}
+.sub{text-align:center;color:var(--muted);margin:0 0 16px;font-size:14px}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+label{display:block;font-size:13px;color:var(--muted);margin:8px 0 4px}
+input[type=text]{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font-size:16px}
+button{font:inherit;cursor:pointer;color:inherit}
+.btn{width:100%;padding:14px;border:0;border-radius:12px;background:var(--a);color:#fff;font-weight:700;font-size:17px;margin-top:10px}
+.btn.alt{background:var(--b)}.btn.ghost{background:none;border:1px solid var(--line);color:var(--muted);font-size:14px;font-weight:600;padding:10px}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.rules{font-size:14px;color:var(--muted);line-height:1.5;margin:0;padding-left:18px}
+.score{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;margin-bottom:10px}
+.sc{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px;text-align:center}
+.sc b{display:block;font-size:26px}.sc small{font-size:12px;color:var(--muted)}
+.s0 b{color:var(--a)}.s1 b{color:var(--b)}
+.mid{text-align:center;font-size:12px;color:var(--muted)}
+.pts{text-align:center;font-size:15px;margin:4px 0 10px}.pts b{color:var(--gold);font-size:20px}
+.clue{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px;font-size:15px;line-height:1.35;display:flex;gap:10px}
+.clue i{font-style:normal;font-weight:800;color:var(--gold);min-width:18px}
+.clue.lock{color:var(--muted);opacity:.55}
+.clue.new{border-color:var(--gold)}
+.buzz{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0 4px}
+.buzz button{padding:16px 6px;border:0;border-radius:12px;color:#fff;font-weight:800;font-size:16px}
+.buzz .p0{background:var(--a)}.buzz .p1{background:var(--b)}
+.buzz button:disabled{opacity:.3}
+.msg{text-align:center;min-height:22px;font-weight:700;margin:6px 0}
+.msg.ok{color:var(--ok)}.msg.bad{color:var(--bad)}
+.ans{text-align:center}
+.ans h2{margin:4px 0;font-size:28px;color:var(--gold)}
+.win{text-align:center;font-size:26px;font-weight:800;margin:10px 0}
+.hist{font-size:14px}.hist div{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding:6px 0}
+
+.code{font-size:44px;font-weight:900;letter-spacing:8px;text-align:center;color:var(--gold);margin:8px 0}
+.note{font-size:13px;color:var(--muted);text-align:center;margin:8px 0;line-height:1.4}
+.bar{text-align:center;font-size:14px;color:var(--muted);margin-bottom:8px}.bar b{color:var(--text)}
+.row2{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
+.row2 .btn{width:auto;margin:0;padding:12px 18px}
+.warn{background:var(--surface);border:1px solid var(--bad);color:var(--bad);border-radius:10px;padding:10px;text-align:center;font-size:14px;margin-bottom:10px}
+</style></head><body><div class="wrap" id="app"></div><script>
+var app=document.getElementById("app"),me=JSON.parse(sessionStorage.getItem("gtp")||"null"),st=null,draft="",tmp={name:"",code:""},err="",at=0;
+function esc(t){return String(t).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function api(p,b){return fetch(p,{method:b?"POST":"GET",headers:{"Content-Type":"application/json"},body:b?JSON.stringify(b):undefined}).then(function(r){return r.json()})}
+function join(o){if(o.err){err=o.err;render();return}me={code:o.code,pid:o.pid};sessionStorage.setItem("gtp",JSON.stringify(me));err="";poll()}
+function poll(){if(!me)return;api("/api/state?code="+me.code+"&pid="+me.pid).then(function(s){if(s.err){me=null;st=null;sessionStorage.removeItem("gtp");err="Game ended or not found";render();return}st=s;at=Date.now();render()}).catch(function(){err="Connection lost, retrying…";render()})}
+setInterval(poll,700);
+setInterval(function(){var e=document.getElementById("cd2");if(e&&st)e.textContent=Math.max(0,Math.ceil((st.left-(Date.now()-at))/1000))},250);
+function render(){
+  var had=document.activeElement&&document.activeElement.id==="gi",h="";
+  if(!me||!st)h=menu();else if(st.ph==="wait")h=lobby();else h=game();
+  app.innerHTML=h;bind();
+  var gi=document.getElementById("gi");if(gi){gi.value=draft;if(had){gi.focus();gi.setSelectionRange(draft.length,draft.length)}}
+}
+function menu(){return '<h1>🏏 GUESS THE PLAYER</h1><p class="sub">Two phones · live · same Wi-Fi</p>'+(err?'<div class="warn">'+esc(err)+'</div>':'')+
+ '<div class="box"><label>Your name</label><input type="text" id="nm" maxlength="14" value="'+esc(tmp.name)+'" placeholder="e.g. Rayhaan"><button class="btn" id="mk">Create game</button></div>'+
+ '<div class="box"><label>Friend’s code</label><div class="row2"><input type="text" id="cd" maxlength="4" value="'+esc(tmp.code)+'" placeholder="ABCD" style="text-transform:uppercase"><button class="btn alt" id="jn">Join</button></div></div>'+
+ '<div class="box"><ul class="rules"><li>10 mystery players. A new clue every 12 seconds.</li><li>Type your guess any time. Faster = more points (6 down to 1).</li><li>Wrong guess = −1 and you wait for the next clue.</li></ul></div>'}
+function lobby(){return '<h1>🏏 GUESS THE PLAYER</h1><div class="box"><div class="note">Tell your friend this code</div><div class="code">'+esc(st.code)+'</div><p class="note">They open the same website, type the code and tap Join.<br>Waiting for them…</p></div>'}
+function game(){var s=st,p=s.you,h='<div class="score"><div class="sc s0"><small>'+esc(s.nm[0])+(p===0?' (you)':'')+'</small><b>'+s.sc[0]+'</b></div><div class="mid">Round<br><b>'+((s.r||0)+1)+'/'+s.rounds+'</b></div><div class="sc s1"><small>'+esc(s.nm[1]||"")+(p===1?' (you)':'')+'</small><b>'+s.sc[1]+'</b></div></div>';
+ if(s.ph==="end"){var a=s.sc[0],b=s.sc[1];h+='<div class="win">'+(a===b?"It’s a tie! 🤝":"🎉 "+esc(s.nm[a>b?0:1])+" wins!")+'</div>';
+  h+=p===0?'<button class="btn" id="ag">Play again</button>':'<p class="note">Waiting for the host to start again…</p>';return h}
+ if(s.ph==="play")h+='<div class="bar">Next clue in <b id="cd2">–</b>s · points now: <b style="color:var(--gold)">'+(7-s.n)+'</b></div>';
+ for(var i=0;i<6;i++){if(i<s.clues.length)h+='<div class="clue'+(i===s.n-1&&s.ph==="play"?' new':'')+'"><i>'+(i+1)+'</i><span>'+esc(s.clues[i])+'</span></div>';else h+='<div class="clue lock"><i>'+(i+1)+'</i><span>🔒 Locked</span></div>'}
+ if(s.last)h+='<div class="msg '+(s.last.ok?'ok':'bad')+'">'+(s.last.ok?'✅ ':'❌ ')+esc(s.nm[s.last.w])+' guessed “'+esc(s.last.t)+'”'+(s.last.ok?'':' (−1)')+'</div>';
+ if(s.ph==="rev")h+='<div class="box ans"><div style="color:var(--muted);font-size:13px">The answer is</div><h2>'+esc(s.ans)+'</h2><div>'+(s.got>=0?esc(s.nm[s.got])+' got it for +'+s.gpt+' ✅':'Nobody got it 😅')+'</div><div class="note">Next round starting…</div></div>';
+ else if(s.lock[p])h+='<div class="box"><p class="note" style="margin:0">🔒 You’re locked out until the next clue</p></div>';
+ else h+='<div class="box"><div class="row2"><input type="text" id="gi" autocomplete="off" autocapitalize="words" placeholder="Type your guess"><button class="btn" id="gs">Guess</button></div></div>';
+ return h}
+function bind(){var $=function(i){return document.getElementById(i)};
+ if($("nm"))$("nm").oninput=function(){tmp.name=this.value};
+ if($("cd"))$("cd").oninput=function(){tmp.code=this.value.toUpperCase();this.value=tmp.code};
+ if($("mk"))$("mk").onclick=function(){api("/api/create",{name:tmp.name.trim()||"Player 1"}).then(join)};
+ if($("jn"))$("jn").onclick=function(){if(tmp.code.trim().length===4)api("/api/join",{code:tmp.code.trim(),name:tmp.name.trim()||"Player 2"}).then(join)};
+ if($("gs"))$("gs").onclick=submit;
+ if($("gi")){$("gi").oninput=function(){draft=this.value};$("gi").onkeydown=function(e){if(e.key==="Enter")submit()}}
+ if($("ag"))$("ag").onclick=function(){api("/api/again",{code:me.code,pid:me.pid}).then(function(s){st=s;at=Date.now();render()})}}
+function submit(){var v=draft.trim();if(!v)return;draft="";api("/api/guess",{code:me.code,pid:me.pid,text:v}).then(function(s){if(!s.err){st=s;at=Date.now()}render()})}
+if(me)poll();else render();
+</script></body></html>
